@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-sau
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.saumarketentrycompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-sau")
+  (:iri-base "https://itonami.cloud/ns/sau-market-entry-compliance#")
+
+  (class :sau-market-entry-compliance/StatutoryRequirement
+    (:extends [:kotoba/Resource])
+    (:implements [:sau-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :sau-market-entry-compliance/entityId)
+    (:required [:sau-market-entry-compliance/entityId :sau-market-entry-compliance/iso3166Code :sau-market-entry-compliance/requirementCategory :sau-market-entry-compliance/sourceUrl :sau-market-entry-compliance/retrievedAt :sau-market-entry-compliance/summaryText :sau-market-entry-compliance/isVerified])
+    (:invariant "Every statutory requirement must cite a source URL that was actually fetched and read; summaries state only what the cited source confirms.")
+    (:meaning "Legal-Regulatory-Requirement"))
+
+  (class :sau-market-entry-compliance/RegionalCultureEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:sau-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :sau-market-entry-compliance/entityId)
+    (:required [:sau-market-entry-compliance/entityId :sau-market-entry-compliance/iso3166Code :sau-market-entry-compliance/entryType :sau-market-entry-compliance/entryName :sau-market-entry-compliance/sourceUrl :sau-market-entry-compliance/retrievedAt :sau-market-entry-compliance/summaryText])
+    (:invariant "An item not in culture.facts/catalog has no spec-basis; never fabricate one.")
+    (:meaning "Cultural-Catalog-Entry"))
+
+  (class :sau-market-entry-compliance/MarketEntryPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:sau-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :sau-market-entry-compliance/entityId)
+    (:required [:sau-market-entry-compliance/entityId :sau-market-entry-compliance/phaseName :sau-market-entry-compliance/phaseOrder :sau-market-entry-compliance/isCompleted :sau-market-entry-compliance/completedAt :sau-market-entry-compliance/governorStatus])
+    (:invariant "Phases must be completed in sequential order; a phase cannot be marked completed before its predecessor.")
+    (:meaning "Workflow-Phase-Tracker"))
+
+  (class :sau-market-entry-compliance/MarketEntryRegistry
+    (:extends [:kotoba/Resource])
+    (:implements [:sau-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :sau-market-entry-compliance/entityId)
+    (:required [:sau-market-entry-compliance/entityId :sau-market-entry-compliance/iso3166Code :sau-market-entry-compliance/registrationStatus :sau-market-entry-compliance/taxStatus :sau-market-entry-compliance/saEntityMissing :sau-market-entry-compliance/lastUpdated])
+    (:invariant "A registry record with saEntityMissing=true must have taxStatus set to cr-unverified.")
+    (:meaning "Compliance-Status-Record"))
+
+  (class :sau-market-entry-compliance/ComplianceGovernor
+    (:extends [:kotoba/Resource])
+    (:implements [:sau-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :sau-market-entry-compliance/entityId)
+    (:required [:sau-market-entry-compliance/entityId :sau-market-entry-compliance/governorName :sau-market-entry-compliance/contractVersion :sau-market-entry-compliance/isActive :sau-market-entry-compliance/enforcedPhases])
+    (:invariant "A governor cannot be active unless its contract version is valid and all enforced phases are defined.")
+    (:meaning "Governance-Contract-Enforcer"))
+
+  (class :sau-market-entry-compliance/CultureFact
+    (:extends [:kotoba/Resource])
+    (:implements [:sau-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :sau-market-entry-compliance/entityId)
+    (:required [:sau-market-entry-compliance/entityId :sau-market-entry-compliance/iso3166Code :sau-market-entry-compliance/factKey :sau-market-entry-compliance/provenanceUrl :sau-market-entry-compliance/retrievedAt :sau-market-entry-compliance/isDerived])
+    (:invariant "Derived facts (isDerived=true) are regenerated from the catalog and must never be hand-edited.")
+    (:meaning "Source-Of-Truth-Fact"))
+
+  (relation :sau-market-entry-compliance/statutoryRequirementForRegistry
+    (:from :sau-market-entry-compliance/StatutoryRequirement)
+    (:to :sau-market-entry-compliance/MarketEntryRegistry)
+    (:foreign-key :sau-market-entry-compliance/entityId))
+
+  (relation :sau-market-entry-compliance/cultureEntryForFact
+    (:from :sau-market-entry-compliance/RegionalCultureEntry)
+    (:to :sau-market-entry-compliance/CultureFact)
+    (:foreign-key :sau-market-entry-compliance/entityId))
+
+  (relation :sau-market-entry-compliance/phaseGovernedBy
+    (:from :sau-market-entry-compliance/MarketEntryPhase)
+    (:to :sau-market-entry-compliance/ComplianceGovernor)
+    (:foreign-key :sau-market-entry-compliance/entityId))
+
+  (relation :sau-market-entry-compliance/registryContainsPhase
+    (:from :sau-market-entry-compliance/MarketEntryRegistry)
+    (:to :sau-market-entry-compliance/MarketEntryPhase)
+    (:foreign-key :sau-market-entry-compliance/entityId))
+
+  (relation :sau-market-entry-compliance/factSupportsRequirement
+    (:from :sau-market-entry-compliance/CultureFact)
+    (:to :sau-market-entry-compliance/StatutoryRequirement)
+    (:foreign-key :sau-market-entry-compliance/entityId))
+
+  (action :sau-market-entry-compliance/verify-statutory-requirement
+    (:target :sau-market-entry-compliance/StatutoryRequirement)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a statutory requirement as verified against its cited source URL."))
+
+  (action :sau-market-entry-compliance/complete-market-entry-phase
+    (:target :sau-market-entry-compliance/MarketEntryPhase)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a market-entry phase as completed and records the completion timestamp."))
+
+  (action :sau-market-entry-compliance/update-registry-status
+    (:target :sau-market-entry-compliance/MarketEntryRegistry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Updates the registration or tax status of a market-entry registry record."))
+
+  (action :sau-market-entry-compliance/activate-compliance-governor
+    (:target :sau-market-entry-compliance/ComplianceGovernor)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Activates a compliance governor contract for enforcement."))
+
+  (action :sau-market-entry-compliance/flag-sa-entity-missing
+    (:target :sau-market-entry-compliance/MarketEntryRegistry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Flags a registry record as having a missing SA entity (sa-entity-missing)."))
+
+)
